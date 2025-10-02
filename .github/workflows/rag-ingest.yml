@@ -1,0 +1,28 @@
+name: RAG Ingest
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      RAG_BASE_URL: ${{ secrets.RAG_BASE_URL }}
+      RAG_API_KEY: ${{ secrets.RAG_API_KEY }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+      - name: Ensure application exists
+        run: node scripts/rag-ensure.cjs --app tyg-mobile --description "Aplicação mobile em React Native/Expo do projeto TYG"
+      - name: Ingest default globs
+        run: node scripts/rag-ingest.cjs --app tyg-mobile --default 
