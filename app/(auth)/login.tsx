@@ -12,7 +12,7 @@ export default function LoginScreen() {
 	async function onSubmit() {
 		try {
 			await signIn(email.trim(), senha);
-			router.replace('/(tabs)');
+			router.replace('/(app)');
 		} catch (e: any) {
 			Alert.alert('Não foi possível entrar', e?.message ?? 'Verifique suas credenciais.');
 		}

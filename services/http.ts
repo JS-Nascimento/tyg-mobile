@@ -1,6 +1,5 @@
-import { API_BASE_URL } from '@/constants/config';
-import { refreshSession } from '@/services/auth';
-import { clearSession, getAccessToken, getRefreshToken, setAccessToken } from '@/services/session';
+import { API_BASE_URL, AUTH_ENDPOINTS } from '@/constants/config';
+import { clearSession, getAccessToken, getRefreshToken, setAccessToken, setRefreshToken } from '@/services/session';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -24,17 +23,25 @@ async function requestOnce<T>(path: string, method: HttpMethod, options?: HttpOp
 	return fetch(url, { method, headers, body, signal: options?.signal });
 }
 
+async function doRefresh(): Promise<void> {
+	const refreshToken = await getRefreshToken();
+	if (!refreshToken) throw new Error('No refresh token');
+	const res = await fetch(`${API_BASE_URL}${AUTH_ENDPOINTS.refresh}`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ refreshToken }),
+	});
+	if (!res.ok) throw new Error('Refresh failed');
+	const data = (await res.json()) as { accessToken: string; refreshToken?: string };
+	await setAccessToken(data.accessToken);
+	if (data.refreshToken) await setRefreshToken(data.refreshToken);
+}
+
 export async function http<T>(path: string, method: HttpMethod, options?: HttpOptions): Promise<T> {
 	let response = await requestOnce<T>(path, method, options);
 	if (response.status === 401) {
-		const refreshToken = await getRefreshToken();
-		if (!refreshToken) {
-			await clearSession();
-			throw new Error('Sessão expirada');
-		}
 		try {
-			const newTokens = await refreshSession(refreshToken);
-			await setAccessToken(newTokens.accessToken);
+			await doRefresh();
 			response = await requestOnce<T>(path, method, options);
 		} catch (e) {
 			await clearSession();
